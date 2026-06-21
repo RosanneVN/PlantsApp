@@ -1,0 +1,22 @@
+POST http://127.0.0.1:8000/plants/
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="name"
+
+--WebAppBoundary
+Content-Disposition: form-data; name="species"
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="planta_enferma2.webp"
+Content-Type: image/webp
+
+< planta_enferma2.webp
+--WebAppBoundary--
+
+### Obtener plantas
+GET http://127.0.0.1:8000/plants/
+
+
+### Eliminar planta
+DELETE http://127.0.0.1:8000/plants/4
