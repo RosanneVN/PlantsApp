@@ -4,9 +4,10 @@ import httpx
 from app.promps import PROMPT
 from app.utils.utils import image_to_base64
 
-def analyze_plant(image_path: str) -> dict:
+def analyze_plant(image_path: str, weather_data: dict | None = None) -> dict:
     """
     Envía la imagen a OpenRouter usando el modelo mimo-v2.5 y el prompt botánico.
+    Si se proporciona weather_data, se incluye en el prompt.
     Devuelve la respuesta estructurada de la IA como un diccionario.
     """
     api_key = os.getenv("OPENROUTER_API_KEY")
@@ -17,6 +18,7 @@ def analyze_plant(image_path: str) -> dict:
             "common_name": "No identificada",
             "scientific_name": "No identificada",
             "health_status": "WARNING",
+            "health_percentage": None,
             "possible_issue": "API Key de OpenRouter no configurada",
             "care_recommendation": {
                 "watering": "Por determinar",
@@ -36,6 +38,13 @@ def analyze_plant(image_path: str) -> dict:
         # 1. Convertir imagen a base64
         image_base64 = image_to_base64(image_path)
         
+        # 1.1 Preparar el texto del prompt con clima si existe
+        weather_text = "No disponible"
+        if weather_data:
+            weather_text = json.dumps(weather_data, indent=2)
+        
+        full_prompt = PROMPT.replace("{weather_context}", weather_text)
+        
         # 2. Realizar petición HTTPX a OpenRouter
         headers = {
             "Authorization": f"Bearer {api_key}",
@@ -48,7 +57,7 @@ def analyze_plant(image_path: str) -> dict:
                 {
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": PROMPT},
+                        {"type": "text", "text": full_prompt},
                         {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_base64}"}}
                     ]
                 }
@@ -80,6 +89,7 @@ def analyze_plant(image_path: str) -> dict:
             "common_name": "Error de comunicación",
             "scientific_name": "Error de comunicación",
             "health_status": "WARNING",
+            "health_percentage": None,
             "possible_issue": "No se pudo procesar la planta",
             "care_recommendation": {
                 "watering": "Por determinar",

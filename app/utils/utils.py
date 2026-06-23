@@ -8,21 +8,53 @@ def get_by_field(session: Session, model, field, key):
     statement = select(model).where(field == key)
     return session.exec(statement).first()
 
-def create_and_save_photo(session: Session, file: UploadFile, plant_id: int) -> Photo:
+def create_and_save_photo(session: Session, file: UploadFile, plant_id: int, city: str | None = None) -> Photo:
     """
     Guarda físicamente la imagen, realiza el análisis mediante la IA (OpenRouter/Gemini),
+    obtiene datos meteorológicos si se proporciona una ciudad,
     y registra la foto en la base de datos vinculada a la planta.
     """
     # 1. Guardar la imagen en el servidor
     image_path = save_uploaded_image(file)
     
-    # 2. Llamar al servicio de análisis de IA (Importación local para evitar ciclo circular)
+    # 2. Obtener datos meteorológicos si se proporciona ciudad
+    weather_data = None
+    weather_info = {}
+    if city:
+        from app.services.weather_service import get_coordinates, get_weather
+        location = get_coordinates(city)
+        if location:
+            weather_data = get_weather(location["latitude"], location["longitude"])
+            if weather_data:
+                current = weather_data.get("current", {})
+                daily = weather_data.get("daily", {})
+                weather_info = {
+                    "city": location.get("city", city),
+                    "temperature": current.get("temperature_2m"),
+                    "humidity": current.get("relative_humidity_2m"),
+                    "uv_index": current.get("uv_index"),
+                    "precipitation": current.get("precipitation"),
+                    "precipitation_sum": daily.get("precipitation_sum", [None])[0],
+                    "sunshine_duration": daily.get("sunshine_duration", [None])[0]
+                }
+
+    # 3. Llamar al servicio de análisis de IA (Importación local para evitar ciclo circular)
     from app.services.ai_service import analyze_plant
-    ai_data = analyze_plant(image_path)
+    ai_data = analyze_plant(image_path, weather_data=weather_data)
     
-    # 3. Actualizar el nombre y la especie de la planta si están vacíos o no especificados
+    # 4. Actualizar el nombre, especie y salud de la planta
     from app.models.models import Plant
     plant = session.get(Plant, plant_id)
+    ai_health_percentage = ai_data.get("health_percentage")
+    
+    # Intentar parsear el porcentaje a un entero
+    health_pct = None
+    if ai_health_percentage is not None:
+        try:
+            health_pct = int(ai_health_percentage)
+        except (ValueError, TypeError):
+            pass
+            
     if plant:
         current_name = plant.name.strip() if plant.name else ""
         current_species = plant.species.strip() if plant.species else ""
@@ -56,6 +88,9 @@ def create_and_save_photo(session: Session, file: UploadFile, plant_id: int) -> 
         else:
             plant.species = current_species
             
+        # Guardar el porcentaje de salud en el modelo Plant
+        plant.health_percentage = health_pct
+            
         session.add(plant)
     
     # 4. Registrar la foto en la base de datos con los datos devueltos por la IA
@@ -63,6 +98,7 @@ def create_and_save_photo(session: Session, file: UploadFile, plant_id: int) -> 
         plant_id=plant_id,
         image_path=image_path,
         health_status=ai_data.get("health_status", "WARNING"),
+        health_percentage=health_pct,
         possible_issue=ai_data.get("possible_issue", "No disponible"),
         care_recommendation=ai_data.get("care_recommendation", {
             "watering": "Por determinar",
@@ -71,7 +107,8 @@ def create_and_save_photo(session: Session, file: UploadFile, plant_id: int) -> 
             "temperature": "Por determinar",
             "fertilizer": "Por determinar"
         }),
-        ai_response=ai_data.get("ai_response", "No disponible")
+        ai_response=ai_data.get("ai_response", "No disponible"),
+        **weather_info
     )
     
     # 5. Guardar cambios en base de datos

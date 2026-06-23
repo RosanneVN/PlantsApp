@@ -12,12 +12,15 @@ router = APIRouter(prefix="/plants", tags=["Plants"])
 async def create_plant(
     name: str = Form(""),
     species: str | None = Form(None),
+    city: str | None = Form(None),
     file: UploadFile = File(...),
     session: Session = Depends(get_session)
 ):
     # Limpiar los campos para quitar \r\n o espacios adicionales
     clean_name = name.strip() if name else ""
     clean_species = species.strip() if species else None
+    clean_city = city.strip() if city else None
+    
     if clean_species == "":
         clean_species = None
 
@@ -33,7 +36,7 @@ async def create_plant(
     
     # 3. Guardar la imagen física, realizar análisis IA y registrar la foto
     # La función se encargará de actualizar el nombre y la especie si están vacíos
-    create_and_save_photo(session, file, db_plant.id)
+    create_and_save_photo(session, file, db_plant.id, city=clean_city)
     
     # 4. Confirmar transacción de base de datos
     session.refresh(db_plant)
@@ -66,6 +69,7 @@ async def delete_plant(plant_id: int, session: Session = Depends(get_session)):
 @router.post("/{plant_id}/photo", response_model=PhotoRead, status_code=status.HTTP_201_CREATED)
 async def upload_plant_photo(
     plant_id: int,
+    city: str | None = Form(None),
     file: UploadFile = File(...),
     session: Session = Depends(get_session)
 ):
@@ -77,8 +81,10 @@ async def upload_plant_photo(
             detail="Plant not found"
         )
     
+    clean_city = city.strip() if city else None
+
     # 2. Guardar la imagen física e insertarla en la BD con la función común
-    db_photo = create_and_save_photo(session, file, plant_id)
+    db_photo = create_and_save_photo(session, file, plant_id, city=clean_city)
     
     return db_photo
 
