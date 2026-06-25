@@ -9,14 +9,6 @@ class CareRecommendation(SQLModel):
     temperature: str
     fertilizer: str
 
-# --- PLANTS ---
-class PlantBase(SQLModel):
-    name: str | None = None
-    species: str | None = None
-
-class PlantCreate(PlantBase):
-    pass
-
 # --- PHOTOS --- 
 class PhotoBase(SQLModel):
     plant_id: int
@@ -45,7 +37,7 @@ class PhotoRead(PhotoBase):
 
 # --- PLANTS ---
 class PlantBase(SQLModel):
-    name: str
+    name: str | None = None
     species: str | None = None
     health_percentage: int | None = None
 

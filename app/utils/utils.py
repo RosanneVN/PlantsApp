@@ -42,6 +42,17 @@ def create_and_save_photo(session: Session, file: UploadFile, plant_id: int, cit
     from app.services.ai_service import analyze_plant
     ai_data = analyze_plant(image_path, weather_data=weather_data)
     
+    # Verificar si el análisis falló
+    failed_names = ["No identificada", "Error de comunicación"]
+    is_failed = ai_data.get("common_name") in failed_names
+    
+    if is_failed:
+        return {
+            "success": False,
+            "error": ai_data.get("possible_issue", "No se pudo analizar la planta"),
+            "ai_response": ai_data.get("ai_response", "Intenta con otra foto.")
+        }
+    
     # 4. Actualizar el nombre, especie y salud de la planta
     from app.models.models import Plant
     plant = session.get(Plant, plant_id)

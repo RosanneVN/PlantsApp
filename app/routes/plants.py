@@ -36,7 +36,16 @@ async def create_plant(
     
     # 3. Guardar la imagen física, realizar análisis IA y registrar la foto
     # La función se encargará de actualizar el nombre y la especie si están vacíos
-    create_and_save_photo(session, file, db_plant.id, city=clean_city)
+    result = create_and_save_photo(session, file, db_plant.id, city=clean_city)
+    
+    # Si el análisis falló, devolver error y eliminar la planta creada
+    if isinstance(result, dict) and not result.get("success"):
+        session.delete(db_plant)
+        session.commit()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=result.get("error", "No se pudo analizar la planta")
+        )
     
     # 4. Confirmar transacción de base de datos
     session.refresh(db_plant)
@@ -84,9 +93,16 @@ async def upload_plant_photo(
     clean_city = city.strip() if city else None
 
     # 2. Guardar la imagen física e insertarla en la BD con la función común
-    db_photo = create_and_save_photo(session, file, plant_id, city=clean_city)
+    result = create_and_save_photo(session, file, plant_id, city=clean_city)
     
-    return db_photo
+    # Si el análisis falló, devolver error
+    if isinstance(result, dict) and not result.get("success"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=result.get("error", "No se pudo analizar la planta")
+        )
+    
+    return result
 
 @router.get("/{plant_id}/history", response_model=list[PhotoRead], status_code=status.HTTP_200_OK)
 async def read_history(plant_id: int, session: Session = Depends(get_session)):
