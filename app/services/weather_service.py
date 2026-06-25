@@ -1,6 +1,41 @@
 import requests
 
 
+def get_countries() -> list[str]:
+    response = requests.get(
+        "https://countriesnow.space/api/v0.1/countries",
+        timeout=10,
+    )
+    response.raise_for_status()
+
+    data = response.json()
+    countries = []
+
+    for country in data.get("data", []):
+        country_name = country.get("country")
+        if country_name:
+            countries.append(country_name)
+
+    return countries
+
+
+def get_cities_for_country(country: str) -> list[str]:
+    if not country:
+        return []
+
+    response = requests.post(
+        "https://countriesnow.space/api/v0.1/countries/cities",
+        json={"country": country},
+        timeout=10,
+    )
+    response.raise_for_status()
+
+    data = response.json()
+    cities = data.get("data", [])
+
+    return cities if isinstance(cities, list) else []
+
+
 def get_coordinates(city: str):
     url = (
         "https://geocoding-api.open-meteo.com/v1/search"

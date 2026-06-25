@@ -74,6 +74,23 @@ def analyze_plant(image_path: str, weather_data: dict | None = None) -> dict:
             response.raise_for_status()
             ai_content = response.json()["choices"][0]["message"]["content"]
         
+        if ai_content is None:
+            return {
+                "common_name": "No identificada",
+                "scientific_name": "No identificada",
+                "health_status": "WARNING",
+                "health_percentage": None,
+                "possible_issue": "El modelo no devolvió análisis de la imagen",
+                "care_recommendation": {
+                    "watering": "Por determinar",
+                    "light": "Por determinar",
+                    "ph": "Por determinar",
+                    "temperature": "Por determinar",
+                    "fertilizer": "Por determinar"
+                },
+                "ai_response": "El modelo no pudo analizar la imagen. Intenta con otra foto."
+            }
+
         # 3. Extraer el bloque de JSON usando {} para mayor robustez
         start_idx = ai_content.find("{")
         end_idx = ai_content.rfind("}")
