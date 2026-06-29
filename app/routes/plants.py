@@ -1,9 +1,12 @@
+import json
 from fastapi import APIRouter, HTTPException, status, Depends, File, UploadFile, Form
 from sqlmodel import Session, select
 from app.database import get_session
 from app.models.models import Plant, Photo
 from app.schemas.schemas import PlantRead, PhotoRead
 from app.utils.utils import get_by_field, create_and_save_photo
+from app.redis_connection import redis
+from app.cache import invalidate_cache
 
 
 router = APIRouter(prefix="/plants", tags=["Plants"])
@@ -49,31 +52,62 @@ async def create_plant(
     
     # 4. Confirmar transacción de base de datos
     session.refresh(db_plant)
+
+    # Invalidar la cache de la lista de plantas porque hay una nueva
+    invalidate_cache("plants:all")
     
     return db_plant
 
 @router.get("/", response_model=list[PlantRead], status_code=status.HTTP_200_OK)    
 async def read_all_plants(session: Session = Depends(get_session)):
+    # --- CACHE ---
+    # Key estática porque GET / no tiene parámetros propios (solo session, que excluimos)
+    cache_key = "plants:all:[]:{}"  # mismo formato que cache_response genera
+    cached = redis.get(cache_key)
+    if cached:
+        return json.loads(cached)
+  
+
     statement = select(Plant)
     db_plants = session.exec(statement).all()
     if not db_plants:
         raise HTTPException(status_code=404, detail="No plants found")
+
+    # Serializar con el schema antes de guardar en cache
+    result = [PlantRead.model_validate(p).model_dump(mode="json") for p in db_plants]
+    redis.setex(cache_key, 3600, json.dumps(result))  # TTL: 1 hora
+
     return db_plants
 
 @router.get("/{plant_id}", response_model=PlantRead, status_code=status.HTTP_200_OK)    
 async def read_plant(plant_id: int, session: Session = Depends(get_session)):
+    cache_key = f"plants:id:[{plant_id}]:{{}}"
+    cached = redis.get(cache_key)
+    if cached:
+        return json.loads(cached)
+    
     plant = get_by_field(session, Plant, Plant.id, plant_id)
     if not plant:
         raise HTTPException(status_code=404, detail="Plant not found")
+    
+    result = PlantRead.model_validate(plant).model_dump(mode="json")
+    redis.setex(cache_key, 3600, json.dumps(result))
+    
     return plant    
+
+    
 
 @router.delete("/{plant_id}", status_code=status.HTTP_204_NO_CONTENT)    
 async def delete_plant(plant_id: int, session: Session = Depends(get_session)):
+    
     plant = get_by_field(session, Plant, Plant.id, plant_id)
     if not plant:
         raise HTTPException(status_code=404, detail="Plant not found")
     session.delete(plant) #Elimina el objeto en memoria pero aun no en la BD
-    session.commit() #Confirma la transacción anterior y se elimina de la BD            
+    session.commit() #Confirma la transacción anterior y se elimina de la BD    
+    
+    invalidate_cache("plants:all")
+    invalidate_cache(f"plants:id:[{plant_id}]")        
 
 @router.post("/{plant_id}/photo", response_model=PhotoRead, status_code=status.HTTP_201_CREATED)
 async def upload_plant_photo(
@@ -102,13 +136,25 @@ async def upload_plant_photo(
             detail=result.get("error", "No se pudo analizar la planta")
         )
     
+    invalidate_cache(f"plants:id:[{plant_id}]")
+    invalidate_cache(f"plants:history:[{plant_id}]")
+    
     return result
 
 @router.get("/{plant_id}/history", response_model=list[PhotoRead], status_code=status.HTTP_200_OK)
 async def read_history(plant_id: int, session: Session = Depends(get_session)):
+    cache_key = f"plants:history:[{plant_id}]:{{}}"
+    cached = redis.get(cache_key)
+    if cached:
+        return json.loads(cached)
+    
     statement = select(Photo).where(Photo.plant_id == plant_id)
     db_photos = session.exec(statement).all()
     if not db_photos:
         raise HTTPException(status_code=404, detail="No photos found")
+    
+    result = [PhotoRead.model_validate(p).model_dump(mode="json") for p in db_photos]
+    redis.setex(cache_key, 3600, json.dumps(result))  # TTL: 1 hora
+    
     return db_photos    
     

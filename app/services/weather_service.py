@@ -1,7 +1,9 @@
 import requests
+from app.cache import cache_response
 
-
+@cache_response("weather:countries", ttl=86400) 
 def get_countries() -> list[str]:
+
     response = requests.get(
         "https://countriesnow.space/api/v0.1/countries",
         timeout=10,
@@ -18,7 +20,7 @@ def get_countries() -> list[str]:
 
     return countries
 
-
+@cache_response("weather:cities", ttl=86400)
 def get_cities_for_country(country: str) -> list[str]:
     if not country:
         return []
