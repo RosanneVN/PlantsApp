@@ -2,11 +2,12 @@ import json
 from fastapi import APIRouter, HTTPException, status, Depends, File, UploadFile, Form
 from sqlmodel import Session, select
 from app.database import get_session
-from app.models.models import Plant, Photo
+from app.models.models import Plant, Photo, User
 from app.schemas.schemas import PlantRead, PhotoRead
 from app.utils.utils import get_by_field, create_and_save_photo
 from app.redis_connection import redis
 from app.cache import invalidate_cache
+from app.services.auth_service import get_current_active_user
 
 
 router = APIRouter(prefix="/plants", tags=["Plants"])
@@ -17,7 +18,8 @@ async def create_plant(
     species: str | None = Form(None),
     city: str | None = Form(None),
     file: UploadFile = File(...),
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_active_user)
 ):
     # Limpiar los campos para quitar \r\n o espacios adicionales
     clean_name = name.strip() if name else ""
@@ -59,7 +61,7 @@ async def create_plant(
     return db_plant
 
 @router.get("/", response_model=list[PlantRead], status_code=status.HTTP_200_OK)    
-async def read_all_plants(session: Session = Depends(get_session)):
+async def read_all_plants(session: Session = Depends(get_session), current_user: User = Depends(get_current_active_user)):
     # --- CACHE ---
     # Key estática porque GET / no tiene parámetros propios (solo session, que excluimos)
     cache_key = "plants:all:[]:{}"  # mismo formato que cache_response genera
@@ -80,7 +82,9 @@ async def read_all_plants(session: Session = Depends(get_session)):
     return db_plants
 
 @router.get("/{plant_id}", response_model=PlantRead, status_code=status.HTTP_200_OK)    
-async def read_plant(plant_id: int, session: Session = Depends(get_session)):
+async def read_plant(plant_id: int,
+                     session: Session = Depends(get_session),
+                     current_user: User = Depends(get_current_active_user)):
     cache_key = f"plants:id:[{plant_id}]:{{}}"
     cached = redis.get(cache_key)
     if cached:
@@ -98,7 +102,7 @@ async def read_plant(plant_id: int, session: Session = Depends(get_session)):
     
 
 @router.delete("/{plant_id}", status_code=status.HTTP_204_NO_CONTENT)    
-async def delete_plant(plant_id: int, session: Session = Depends(get_session)):
+async def delete_plant(plant_id: int, session: Session = Depends(get_session), current_user: User = Depends(get_current_active_user)):
     
     plant = get_by_field(session, Plant, Plant.id, plant_id)
     if not plant:
@@ -114,7 +118,8 @@ async def upload_plant_photo(
     plant_id: int,
     city: str | None = Form(None),
     file: UploadFile = File(...),
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_active_user)
 ):
     # 1. Validar que la planta exista en la base de datos
     plant = get_by_field(session, Plant, Plant.id, plant_id)
@@ -142,7 +147,7 @@ async def upload_plant_photo(
     return result
 
 @router.get("/{plant_id}/history", response_model=list[PhotoRead], status_code=status.HTTP_200_OK)
-async def read_history(plant_id: int, session: Session = Depends(get_session)):
+async def read_history(plant_id: int, session: Session = Depends(get_session), current_user: User = Depends(get_current_active_user)):
     cache_key = f"plants:history:[{plant_id}]:{{}}"
     cached = redis.get(cache_key)
     if cached:

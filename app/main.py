@@ -1,28 +1,33 @@
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from app.routes import plants, weather
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from app.core.limiter import limiter
+from app.routes import plants, weather, auth
 from app.database import engine, migrate_database
 from sqlmodel import SQLModel
 
-# Cargar variables de entorno desde el archivo .env si existe
-if os.path.exists(".env"):
-    with open(".env", "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                key, val = line.split("=", 1)
-                os.environ[key.strip()] = val.strip()
+from app.config import ALLOWED_ORIGINS
 
 app = FastAPI(title="Plants App API")
 
+# --- RATE LIMITER ---
+# Limita requests por IP para proteger contra fuerza bruta.
+# Cada endpoint puede definir su propio límite con @limiter.limit("N/minute")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 # --- MIDDLEWARE DE CORS ---
-# Permite que el frontend se comunique con el backend sin problemas de origen cruzado
+# Permite que el frontend se comunique con el backend sin problemas de origen cruzado.
+# Si ALLOWED_ORIGINS incluye '*', allow_credentials debe manejarse con cuidado (o no usarse junto con '*').
+is_wildcard = "*" in ALLOWED_ORIGINS
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=not is_wildcard,  # Seguridad: FastAPI fallará en CORS si es '*' y allow_credentials=True
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -41,6 +46,7 @@ def on_startup():
 
 # --- REGISTRO DE RUTAS (Los Pasillos) ---
 # Aquí conectamos los archivos externos al flujo principal
+app.include_router(auth.router)
 app.include_router(plants.router)
 app.include_router(weather.router)
 

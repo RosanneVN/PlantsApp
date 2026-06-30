@@ -1,5 +1,6 @@
 from sqlmodel import SQLModel, Field, Column, JSON, Relationship
 from datetime import datetime
+from typing import Optional
 
 class Plant(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
@@ -31,3 +32,37 @@ class Photo(SQLModel, table=True):
 
     # Relación inversa
     plant: Plant = Relationship(back_populates="photos")   
+
+
+# ---------------------------------------------------------------------------
+# Autenticación
+# ---------------------------------------------------------------------------
+
+class User(SQLModel, table=True):
+    """
+    Tabla de usuarios para autenticación.
+    
+    - `username` y `email` son únicos en la BD (index=True para búsquedas rápidas).
+    - `hashed_password` nunca almacena la contraseña en texto plano.
+    - `disabled` permite desactivar un usuario sin borrarlo.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    username: str = Field(unique=True, index=True)
+    full_name: str
+    email: str = Field(unique=True, index=True)
+    hashed_password: str
+    disabled: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class RefreshToken(SQLModel, table=True):
+    """
+    Tabla para almacenar tokens de refresco activos y permitir revocación segura (Logout).
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    token: str = Field(index=True, unique=True)
+    user_id: int = Field(foreign_key="user.id")
+    expires_at: datetime
+    revoked: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
