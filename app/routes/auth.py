@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, Cookie, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, Cookie, Form, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session
 from datetime import timedelta
@@ -69,6 +69,7 @@ def login(
     request: Request,
     response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
+    remember_me: bool = Form(False),
     session: Session = Depends(get_session),
 ):
     """
@@ -100,16 +101,19 @@ def login(
     )
 
     # 2. Generar el Refresh Token y guardarlo en la DB
-    refresh_token = create_db_refresh_token(session, user_id=user.id)
+    # Si "Recordarme" está activo, el token en DB dura 30 días; si no, 7 días
+    refresh_expire_days = 30 if remember_me else 7
+    refresh_token = create_db_refresh_token(session, user_id=user.id, expire_days=refresh_expire_days)
 
     # 3. Guardar el Refresh Token en la Cookie segura HttpOnly
+    cookie_max_age = refresh_expire_days * 24 * 60 * 60
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
         httponly=True,
         secure=ENVIRONMENT == "production",  # Solo requiere HTTPS en producción
         samesite="lax",
-        max_age=7 * 24 * 60 * 60,            # 7 días en segundos
+        max_age=cookie_max_age,
         path="/auth",                         # La cookie solo se envía a rutas /auth
     )
 

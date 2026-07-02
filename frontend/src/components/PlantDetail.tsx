@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer, ReferenceLine
@@ -113,8 +113,8 @@ function HealthChart({ photos }: { photos: Photo[] }) {
               color: '#725d42',
               boxShadow: '0 4px 12px rgba(61,52,40,0.12)',
             }}
-            formatter={(value: number) => [`${value}%`, 'Salud']}
-            labelFormatter={(label: string, payload) => {
+            formatter={(value: number | string) => [`${value}%`, 'Salud']}
+            labelFormatter={(label: ReactNode, payload) => {
               const item = payload?.[0]?.payload as ChartData | undefined
               return item ? item.fullDate : label
             }}

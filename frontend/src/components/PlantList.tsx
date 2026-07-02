@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { Button, Input, Modal, Card, Title, Loading, Select } from 'animal-island-ui'
 import { usePlants, useCreatePlant, useDeletePlant } from '../hooks/usePlants'
 import { useCountries, useCities } from '../hooks/useWeather'
@@ -41,7 +41,6 @@ export default function PlantList({ onSelectPlant }: PlantListProps) {
   const [name, setName] = useState('')
   const [species, setSpecies] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null)
@@ -51,19 +50,23 @@ export default function PlantList({ onSelectPlant }: PlantListProps) {
   const { data: countries = [], isLoading: loadingCountries } = useCountries(modalOpen)
   const { data: cities = [], isLoading: loadingCities } = useCities(selectedCountry ?? '', modalOpen)
 
-  useEffect(() => {
-    if (!file) { setPreviewUrl(null); return }
-    const url = URL.createObjectURL(file)
-    setPreviewUrl(url)  
-    return () => URL.revokeObjectURL(url)
+  const previewUrl = useMemo(() => {
+    if (!file) return null
+    return URL.createObjectURL(file)
   }, [file])
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
 
   const handleFileChange = (f: File | null) => {
     if (f) setFile(f)
   }
 
   const openModal = () => {
-    setName(''); setSpecies(''); setFile(null); setPreviewUrl(null); setErrorMsg('')
+    setName(''); setSpecies(''); setFile(null); setErrorMsg('')
     setSelectedCountry(null); setSelectedCity(null)
     setModalOpen(true)
   }

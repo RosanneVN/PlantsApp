@@ -15,13 +15,16 @@ REFRESH_TOKEN_EXPIRE_DAYS = 7
 # Funciones de Refresh Token en DB
 # ---------------------------------------------------------------------------
 
-def create_db_refresh_token(session: Session, user_id: int) -> str:
+def create_db_refresh_token(session: Session, user_id: int, expire_days: int | None = None) -> str:
     """
     Genera un token de refresco único, lo guarda en la base de datos
     asociado al usuario con fecha de expiración y lo retorna.
+
+    - `expire_days`: si se pasa, se usa ese valor en lugar de REFRESH_TOKEN_EXPIRE_DAYS (7).
     """
+    days = expire_days if expire_days is not None else REFRESH_TOKEN_EXPIRE_DAYS
     token_str = generate_random_token()
-    expires_at = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=days)
     
     # Creamos el registro en la BD
     db_token = RefreshToken(

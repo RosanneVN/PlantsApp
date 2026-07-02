@@ -85,7 +85,7 @@ async def read_all_plants(session: Session = Depends(get_session), current_user:
 async def read_plant(plant_id: int,
                      session: Session = Depends(get_session),
                      current_user: User = Depends(get_current_active_user)):
-    cache_key = f"plants:id:[{plant_id}]:{{}}"
+    cache_key = f"plants:id:{plant_id}:{{}}"
     cached = redis.get(cache_key)
     if cached:
         return json.loads(cached)
@@ -111,7 +111,7 @@ async def delete_plant(plant_id: int, session: Session = Depends(get_session), c
     session.commit() #Confirma la transacción anterior y se elimina de la BD    
     
     invalidate_cache("plants:all")
-    invalidate_cache(f"plants:id:[{plant_id}]")        
+    invalidate_cache(f"plants:id:{plant_id}")        
 
 @router.post("/{plant_id}/photo", response_model=PhotoRead, status_code=status.HTTP_201_CREATED)
 async def upload_plant_photo(
@@ -141,14 +141,14 @@ async def upload_plant_photo(
             detail=result.get("error", "No se pudo analizar la planta")
         )
     
-    invalidate_cache(f"plants:id:[{plant_id}]")
-    invalidate_cache(f"plants:history:[{plant_id}]")
+    invalidate_cache(f"plants:id:{plant_id}")
+    invalidate_cache(f"plants:history:{plant_id}")
     
     return result
 
 @router.get("/{plant_id}/history", response_model=list[PhotoRead], status_code=status.HTTP_200_OK)
 async def read_history(plant_id: int, session: Session = Depends(get_session), current_user: User = Depends(get_current_active_user)):
-    cache_key = f"plants:history:[{plant_id}]:{{}}"
+    cache_key = f"plants:history:{plant_id}:{{}}"
     cached = redis.get(cache_key)
     if cached:
         return json.loads(cached)
