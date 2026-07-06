@@ -1,0 +1,13 @@
+from fastapi.middleware.cors import CORSMiddleware
+from app.config import ALLOWED_ORIGINS
+
+
+def setup_cors(app):
+    is_wildcard = "*" in ALLOWED_ORIGINS
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_credentials=not is_wildcard,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
