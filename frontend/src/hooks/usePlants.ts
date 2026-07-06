@@ -1,17 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { apiGet, apiPost, apiDelete, ApiError } from '../lib/api'
 import type { Plant, Photo } from '../types'
-
-const API_BASE = ''
 
 // ===== FETCH ALL PLANTS =====
 export function usePlants() {
   return useQuery<Plant[]>({
     queryKey: ['plants'],
     queryFn: async () => {
-      const res = await fetch(`${API_BASE}/plants/`)
-      if (res.status === 404) return []
-      if (!res.ok) throw new Error('Error al cargar las plantas')
-      return res.json()
+      try {
+        return await apiGet<Plant[]>('/plants/')
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return []
+        throw new Error('Error al cargar las plantas', { cause: err })
+      }
     },
   })
 }
@@ -21,9 +22,7 @@ export function usePlant(plantId: number) {
   return useQuery<Plant>({
     queryKey: ['plant', plantId],
     queryFn: async () => {
-      const res = await fetch(`${API_BASE}/plants/${plantId}`)
-      if (!res.ok) throw new Error('Planta no encontrada')
-      return res.json()
+      return await apiGet<Plant>(`/plants/${plantId}`)
     },
     enabled: !!plantId,
   })
@@ -34,10 +33,12 @@ export function usePlantHistory(plantId: number) {
   return useQuery<Photo[]>({
     queryKey: ['plantHistory', plantId],
     queryFn: async () => {
-      const res = await fetch(`${API_BASE}/plants/${plantId}/history`)
-      if (res.status === 404) return []
-      if (!res.ok) throw new Error('Error al cargar el historial')
-      return res.json()
+      try {
+        return await apiGet<Photo[]>(`/plants/${plantId}/history`)
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return []
+        throw new Error('Error al cargar el historial', { cause: err })
+      }
     },
     enabled: !!plantId,
   })
@@ -48,15 +49,12 @@ export function useCreatePlant() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (formData: FormData) => {
-      const res = await fetch(`${API_BASE}/plants/`, {
-        method: 'POST',
-        body: formData,
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err.detail || 'Error al crear la planta')
+      try {
+        return await apiPost<Plant>('/plants/', formData, true)
+      } catch (err) {
+        if (err instanceof ApiError) throw new Error(err.detail || 'Error al crear la planta', { cause: err })
+        throw new Error('Error al crear la planta', { cause: err })
       }
-      return res.json() as Promise<Plant>
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['plants'] })
@@ -69,15 +67,12 @@ export function useUploadPhoto(plantId: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (formData: FormData) => {
-      const res = await fetch(`${API_BASE}/plants/${plantId}/photo`, {
-        method: 'POST',
-        body: formData,
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(err.detail || 'Error al subir la foto')
+      try {
+        return await apiPost<Photo>(`/plants/${plantId}/photo`, formData, true)
+      } catch (err) {
+        if (err instanceof ApiError) throw new Error(err.detail || 'Error al subir la foto', { cause: err })
+        throw new Error('Error al subir la foto', { cause: err })
       }
-      return res.json() as Promise<Photo>
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['plant', plantId] })
@@ -92,10 +87,7 @@ export function useDeletePlant() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (plantId: number) => {
-      const res = await fetch(`${API_BASE}/plants/${plantId}`, {
-        method: 'DELETE',
-      })
-      if (!res.ok) throw new Error('Error al eliminar la planta')
+      await apiDelete(`/plants/${plantId}`)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['plants'] })

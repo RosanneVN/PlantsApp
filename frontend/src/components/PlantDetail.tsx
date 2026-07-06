@@ -113,7 +113,7 @@ function HealthChart({ photos }: { photos: Photo[] }) {
               color: '#725d42',
               boxShadow: '0 4px 12px rgba(61,52,40,0.12)',
             }}
-            formatter={(value: number | string) => [`${value}%`, 'Salud']}
+            formatter={(value) => [`${value}%`, 'Salud']}
             labelFormatter={(label: ReactNode, payload) => {
               const item = payload?.[0]?.payload as ChartData | undefined
               return item ? item.fullDate : label
