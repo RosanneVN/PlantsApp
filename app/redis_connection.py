@@ -50,8 +50,8 @@ class SafeRedis:
 
     def scan_iter(self, match=None, count=None, *args, **kwargs):
         try:
-            return self._r.scan_iter(match=match, count=count, *args, **kwargs)
-        except RedisError as e:
+            return list(self._r.scan_iter(match=match, count=count, *args, **kwargs))
+        except Exception as e:
             print(f"⚠️ Redis SCAN_ITER Warning: {e}.")
             return []
 

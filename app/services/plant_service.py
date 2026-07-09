@@ -94,7 +94,7 @@ class PlantService:
 
         result = [PlantRead.model_validate(p).model_dump(mode="json") for p in plants]
         redis.setex(cache_key, 3600, json.dumps(result))
-        return plants
+        return result
 
     def get_plant_by_id(self, plant_id: int):
         cache_key = f"plants:id:{plant_id}:{{}}"
@@ -110,7 +110,7 @@ class PlantService:
 
         result = PlantRead.model_validate(plant).model_dump(mode="json")
         redis.setex(cache_key, 3600, json.dumps(result))
-        return plant
+        return result
 
     def get_plant_history(self, plant_id: int):
         cache_key = f"plants:history:{plant_id}:{{}}"
@@ -126,7 +126,7 @@ class PlantService:
 
         result = [PhotoRead.model_validate(p).model_dump(mode="json") for p in photos]
         redis.setex(cache_key, 3600, json.dumps(result))
-        return photos
+        return result
 
     # ------------------------------------------------------------------
     # Eliminación
