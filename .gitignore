@@ -162,3 +162,7 @@ planta_enferma2.webp
 
 # Local databases
 *.db
+
+# MimoCode / OpenCode
+.mimocode/
+.opencode/

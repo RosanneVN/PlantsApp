@@ -13,6 +13,18 @@ API REST para asistente de cuidado de plantas. Permite registrar plantas, subir 
 
 ## Ejecución
 
+### Docker
+
+La API está dockerizada y podés ejecutarla directamente con la imagen publicada:
+
+### 1. Pull the Docker image
+
+```bash
+docker pull rosannevn/plants-api:latest
+```
+
+Si preferís correrla con Docker, este es el flujo recomendado para usar la imagen disponible.
+
 ### 1. Crear entorno virtual
 
 ```bash
