@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, Cookie, Form, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session
@@ -14,9 +15,12 @@ from app.config import ENVIRONMENT
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
 
+# Si TESTING=1, desactivar rate limiting (para tests)
+IS_TESTING = os.getenv("TESTING") == "1"
+
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-@limiter.limit("3/minute")
+@limiter.limit("1000/minute" if IS_TESTING else "3/minute")
 def register(request: Request, user_data: UserCreate, session: Session = Depends(get_session)):
     svc = AuthService(session)
 
@@ -34,7 +38,7 @@ def register(request: Request, user_data: UserCreate, session: Session = Depends
 
 
 @router.post("/token", response_model=Token)
-@limiter.limit("5/minute")
+@limiter.limit("1000/minute" if IS_TESTING else "5/minute")
 def login(
     request: Request,
     response: Response,
@@ -79,7 +83,7 @@ def login(
 
 
 @router.post("/refresh", response_model=Token)
-@limiter.limit("10/minute")
+@limiter.limit("1000/minute" if IS_TESTING else "10/minute")
 def refresh(
     request: Request,
     response: Response,
