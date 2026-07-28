@@ -1,11 +1,11 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, status, Depends
 from app.services.weather_service import get_countries, get_cities_for_country
 
 
 router = APIRouter(prefix="/weather", tags=["Weather"])
 
 
-@router.get("/countries", response_model=list[str])
+@router.get("/countries", response_model=list[str], status_code=status.HTTP_200_OK)
 async def list_countries():
     countries = get_countries()
     if not countries:
@@ -13,7 +13,7 @@ async def list_countries():
     return countries
 
 
-@router.get("/countries/{country}/cities", response_model=list[str])
+@router.get("/countries/{country}/cities", response_model=list[str], status_code=status.HTTP_200_OK)
 async def list_cities(country: str):
     cities = get_cities_for_country(country)
     if not cities:
